@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>The Infinite List</title><meta name="theme-color" content="#26222b"><link rel="icon" href="assets/icon-dark.svg">
+<title>The Infinite List</title><meta name="theme-color" content="#26222b"><link rel="icon" href="assets/icon-dark.svg"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
 @font-face{font-family:Modak;src:url(fonts/Modak-Regular.ttf)}
 @font-face{font-family:WS;src:url(fonts/WorkSans-VariableFont_wght.ttf);font-weight:100 900}
@@ -53,12 +53,13 @@ const STARTER=["Fast food fries", "Fictional dads", "Smells", "Celebrities", "Ro
 const $=s=>document.querySelector(s),app=$('#app'),R=n=>Math.floor(Math.random()*n),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=R(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 let seeded=0,LQ=[],intro=0,busy=0,F={},approved=[],deck=[],cur=[],players=1,timer,Q=[];
+try{const c=JSON.parse(localStorage.getItem('il'));if(c){approved=c.a||[];seeded=c.s||0}}catch(e){}
 const U='https://www.gstatic.com/firebasejs/10.12.2/';
 const ready=(async()=>{if(FIREBASE_CONFIG.apiKey.startsWith('PASTE'))return;try{
  const [a,f,u]=await Promise.all([import(U+'firebase-app.js'),import(U+'firebase-firestore.js'),import(U+'firebase-auth.js')]);
  const ap=a.initializeApp(FIREBASE_CONFIG);F={...f,...u,db:f.getFirestore(ap),auth:u.getAuth(ap)};
  await load()}catch(e){console.warn(e)}})();
-async function load(){const s=await F.getDocs(F.query(F.collection(F.db,'submissions'),F.where('status','==','approved')));approved=s.docs.map(d=>d.data().text);try{const m=await F.getDoc(F.doc(F.db,'settings','app'));seeded=m.exists()&&!!m.data().seeded}catch(e){seeded=0}}
+async function load(){const s=await F.getDocs(F.query(F.collection(F.db,'submissions'),F.where('status','==','approved')));approved=s.docs.map(d=>d.data().text);try{const m=await F.getDoc(F.doc(F.db,'settings','app'));seeded=m.exists()&&!!m.data().seeded}catch(e){seeded=0}try{localStorage.setItem('il',JSON.stringify({a:approved,s:seeded}))}catch(e){}}
 const all=()=>{const m=new Map();(seeded&&approved.length>=5?approved:[...STARTER,...approved]).forEach(c=>m.set(c.toLowerCase(),c));return[...m.values()]};
 const five=()=>{if(deck.length<5){const l=deck;deck=l.concat(shuf(all().filter(c=>!l.includes(c))))}return deck.splice(0,5)};
 const IC=l=>`<img src="assets/icon-${l?'light':'dark'}.svg" alt="">`;
@@ -91,8 +92,8 @@ roll:()=>{clearInterval(timer);const e=$('#nv'),t0=Date.now();$('#nb').innerHTML
 send:async()=>{const have=new Set(all().map(c=>c.toLowerCase()));
  const items=[...new Set([...app.querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean))].filter(c=>!have.has(c.toLowerCase()));
  if(![...app.querySelectorAll('input')].some(i=>i.value.trim())){$('#sm').textContent='Type at least one category first.';return}
- try{await ready;if(F.db)for(const text of items)await F.addDoc(F.collection(F.db,'submissions'),{text,status:'waiting',created:F.serverTimestamp()});go('thanks')}
- catch(e){$('#sm').textContent='Couldn’t send that. Try again in a moment.'}},
+ try{await ready;if(!F.db)throw 0;for(const text of items)await F.addDoc(F.collection(F.db,'submissions'),{text,status:'waiting',created:F.serverTimestamp()});go('thanks')}
+ catch(e){$('#sm').textContent='Couldn’t send that. You might be offline, so try again once you have signal.'}},
 admin:()=>{app.insertAdjacentHTML('beforeend',`<div class="ov" id="ov"><div class="box dk" style="padding:24px 16px;margin:0"><p class="sub" style="font-size:24px;margin:0">Are You The</p><h1 class="hd">Master Of Infinity?</h1><div class="btn"><input id="pw" type="password" placeholder="What’s The Password Then?" style="border:0;padding:0;margin:0;font-size:16px">${IC(1).replace('<img','<img data-a="login"')}</div><p class="sub" id="pm" style="margin:4px 0 0;min-height:20px"></p><button class="btn" data-a="close" style="font:800 16px WS">Oh, no, I’m terribly sorry, take me back.${IC(1)}</button></div></div>`);$('#pw').focus();$('#pw').onkeydown=e=>{if(e.key=='Enter')act.login()}},
 close:()=>$('#ov').remove(),
 login:async()=>{const m=$('#pm');try{await ready;if(!F.auth)throw 0;await F.signInWithEmailAndPassword(F.auth,ADMIN_EMAIL,$('#pw').value);
@@ -117,5 +118,5 @@ commit:async()=>{if(busy)return;busy=1;const c={approved:0,rejected:0,waiting:0}
  busy=0;Q=[];app.innerHTML=`<div class="s dk" style="justify-content:center"><h1 class="hd">All Processed!</h1><p class="sub" style="font-size:18px">${c.approved} approved, ${c.rejected} rejected${c.waiting?`, ${c.waiting} still waiting`:''}.</p><p class="sub" style="opacity:.7">Heading home…</p></div>`;setTimeout(()=>go('home',1),3000)}};
 app.onclick=e=>{const t=e.target.closest('[data-a]');if(t&&act[t.dataset.a])act[t.dataset.a](t)};
 app.oninput=e=>{const x=e.target,i=x.dataset.i;if(x.id=='flt'){const q=x.value.toLowerCase().trim();app.querySelectorAll('#lr .row').forEach(r=>r.style.display=r.dataset.t.includes(q)?'':'none')}else if(x.dataset.l&&LQ[i])LQ[i].text=x.value;else if(Q[i]&&x.closest('.row'))Q[i].text=x.value};
-intro=1;go('home');
+intro=1;go('home');try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 </script></body></html>

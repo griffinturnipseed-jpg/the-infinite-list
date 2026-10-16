@@ -6,13 +6,18 @@ service cloud.firestore {
     }
     match /submissions/{id} {
       allow read: if resource.data.status == 'approved' || isAdmin();
-      allow create: if request.resource.data.keys().hasOnly(['text','status','created'])
+      allow create: if isAdmin() || (
+        request.resource.data.keys().hasOnly(['text','status','created'])
         && request.resource.data.status == 'waiting'
         && request.resource.data.text is string
         && request.resource.data.text.size() >= 2
         && request.resource.data.text.size() <= 100
-        && request.resource.data.created == request.time;
+        && request.resource.data.created == request.time);
       allow update, delete: if isAdmin();
+    }
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
   }
 }
